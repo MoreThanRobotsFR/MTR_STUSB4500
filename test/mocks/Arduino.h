@@ -9,6 +9,7 @@
 #define DEC 10
 
 struct FakeSerial {
+    void begin(unsigned long) {}
     void print(const char*) {}
     void println(uint8_t, int = DEC) {}
     void println(const char*) {}

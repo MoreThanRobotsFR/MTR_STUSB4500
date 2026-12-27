@@ -1,21 +1,32 @@
 #include <Wire.h>
-#include <MTR_STUSB4500.h>
+#include "MTR_STUSB4500.h"
 
 // Create an instance of the STUSB4500 class
 MTR_STUSB4500 stusb4500;
 
 void setup() {
+  Serial.begin(115200);
+
   // Initialize the STUSB4500 device
   stusb4500.init();
 
-  // Set the number of sink PDOs to 1
-  stusb4500.setPdoNumber(1);
+  // Set the number of sink PDOs to 3
+  stusb4500.setPdoNumber(3);
 
-  // Set the voltage value for SNK_PDO1 to 5V
-  // can't be set, because is hardcoded to 5V
+  // Set the voltage value for SNK_PDO2 to 9V
+  stusb4500.setVSinkPdo2(9000);
+
+  // Set the voltage value for SNK_PDO3 to 12V
+  stusb4500.setVSinkPdo3(12000);
 
   // Set the current value for SNK_PDO1 to 1A
   stusb4500.setISinkPdo1(1000);
+
+  // Set the current value for SNK_PDO2 to 1.5A
+  stusb4500.setISinkPdo2(1500);
+
+  // Set the current value for SNK_PDO3 to 2A
+  stusb4500.setISinkPdo3(2000);
 
   // Apply the settings: ask the source to negotiate again, once everything is set
   stusb4500.renegotiate();

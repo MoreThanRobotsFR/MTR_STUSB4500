@@ -53,6 +53,8 @@ The example sketch provided demonstrates how to initialize the STUSB4500 device,
 MTR_STUSB4500 stusb4500;
 
 void setup() {
+  Serial.begin(115200);
+
   // Initialize the STUSB4500 device
   stusb4500.init();
 

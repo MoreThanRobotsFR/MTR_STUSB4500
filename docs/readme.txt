@@ -56,6 +56,8 @@ Except for the constructor and `init()`, every function returns `true` on succes
 MTR_STUSB4500 stusb4500;
 
 void setup() {
+  Serial.begin(115200);
+
   // Initialize the STUSB4500 device
   stusb4500.init();
 

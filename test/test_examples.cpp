@@ -1,5 +1,5 @@
 // Exécute setup() d'un exemple : la renégociation doit être unique et venir après tous les réglages.
-// Compiler avec -DEXAMPLE_INO='"../examples/simple_example/simple.ino"'
+// Compiler avec -DEXAMPLE_INO='"../examples/simple_example/simple_example.ino"'
 #include <Arduino.h>
 #include <cstdio>
 #include <vector>
