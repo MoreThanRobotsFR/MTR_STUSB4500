@@ -22,6 +22,7 @@ public:
     uint8_t regs[256] = {};
     uint8_t lastEndTxStatus = 0;
     int forceWriteEndTxStatus = 0;
+    int forceWriteFailReg = -1; // >=0 : NACK seulement pour les écritures vers ce registre
     int forceReadEndTxStatus = 0;
     int forceShortRead = -1; // >=0 overrides received byte count
     uint32_t clockHz = 0;
@@ -32,6 +33,7 @@ public:
         std::memset(regs, 0, sizeof(regs));
         lastEndTxStatus = 0;
         forceWriteEndTxStatus = 0;
+        forceWriteFailReg = -1;
         forceReadEndTxStatus = 0;
         forceShortRead = -1;
         clockHz = 0;
@@ -101,6 +103,10 @@ public:
         log.push_back(e);
         if (forceWriteEndTxStatus != 0) {
             lastEndTxStatus = static_cast<uint8_t>(forceWriteEndTxStatus);
+            return lastEndTxStatus;
+        }
+        if (forceWriteFailReg >= 0 && !txBuf.empty() && activeReg == forceWriteFailReg) {
+            lastEndTxStatus = 3;
             return lastEndTxStatus;
         }
         for (size_t i = 1; i < txBuf.size(); ++i) {

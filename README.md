@@ -4,7 +4,7 @@
    - `MTR_STUSB4500(uint8_t i2c_addr = STUSB4500_I2C_ADDR)`: Initializes the I2C address with a default value of `0x28`.
 
 2. **Initialization:**
-   - `void init()`: Initializes the I2C communication using the `Wire` library.
+   - `void init(uint32_t baudrate = 100000)`: Initializes the I2C communication using the `Wire` library. `baudrate` is in Hz, 400000 (400 kHz) at most.
 
 3. **Read Register:**
    - `bool readRegister(uint8_t reg_addr, uint8_t &data)`: Reads a byte from the specified register address and stores it in the provided `data` variable. Returns `true` if the read operation is successful.
@@ -16,7 +16,8 @@
    - `bool getAlertStatus(uint8_t &status)`: Reads the alert status register and stores the value in the `status` variable. Returns `true` if the read operation is successful.
 
 6. **Get Port Status:**
-   - `bool getPortStatus(uint8_t &status)`: Reads the `PORT_STATUS_1` (`0x0E`) register and stores the value in `status`. Returns `true` if the read operation is successful.
+   - `bool getPortStatus(uint8_t &status)`: Reads the `PORT_STATUS_1` (`0x0E`) register and stores the value in `status`. Does not clear the port alert. Returns `true` if the read operation is successful.
+   - `bool readAndClearPortStatus0(uint8_t &status)`: Reads the `PORT_STATUS_0` (`0x0D`) register, which clears it and acknowledges the port alert (bit 6 of `getAlertStatus()`).
 
 7. **Send Command:**
    - `bool sendCommand(uint8_t command)`: Writes a command to the command control register. Returns `true` if the write operation is successful.
@@ -30,7 +31,13 @@
 10. **Set Voltage and Current for Sink PDOs (volatile RAM, UM2650 32-bit little-endian PDO format):**
     - `bool setVSinkPdo2(uint16_t voltage_mv)`, `bool setVSinkPdo3(uint16_t voltage_mv)`: Read-modify-write the 32-bit Fixed Supply Sink PDO registers (`0x89..0x8C` for PDO2, `0x8D..0x90` for PDO3) with voltage in mV (`5000..20000 mV`, 50 mV steps in bits 19:10; PDO1 is fixed at 5V).
     - `bool setISinkPdo1(uint16_t current_ma)`, `bool setISinkPdo2(uint16_t current_ma)`, `bool setISinkPdo3(uint16_t current_ma)`: Read-modify-write the current field (`0..5000 mA`, 10 mA steps in bits 9:0) for PDO1 (`0x85..0x88`), PDO2 (`0x89..0x8C`), and PDO3 (`0x8D..0x90`).
+    - Values that are out of range or not a multiple of the step are refused: the function returns `false` and writes nothing.
     - Note: these registers are volatile (RAM). NVM flashing is not yet implemented in this library; always verify VBUS with a multimeter before connecting a load.
+
+11. **Apply the settings:**
+    - `bool renegotiate()`: Sends a USB PD soft reset so that the source negotiates again with the new settings. The setters do not do this: call them all first, then call `renegotiate()` once. `true` means that both I2C writes succeeded, not that the source accepted the new contract.
+
+The library is tested against a simulated I2C bus. It has not been tested on a real STUSB4500 yet.
 
 This implementation makes the library compatible with the Arduino platform and encapsulates the functionality in a clean, object-oriented interface, including the necessary register addresses and detailed function explanations.
 
@@ -58,6 +65,8 @@ void setup() {
   // Set the current value for SNK_PDO1 to 1A
   stusb4500.setISinkPdo1(1000);
 
+  // Apply the settings: ask the source to negotiate again, once everything is set
+  stusb4500.renegotiate();
 }
 
 void loop() {

@@ -17,6 +17,8 @@ void setup() {
   // Set the current value for SNK_PDO1 to 1A
   stusb4500.setISinkPdo1(1000);
 
+  // Apply the settings: ask the source to negotiate again, once everything is set
+  stusb4500.renegotiate();
 }
 
 void loop() {

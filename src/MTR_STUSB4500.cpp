@@ -4,6 +4,8 @@ namespace {
 constexpr uint32_t PDO_CURRENT_MASK = 0x000003FFUL; // bits 9:0  (10 mA / LSB)
 constexpr uint32_t PDO_VOLTAGE_MASK = 0x000FFC00UL; // bits 19:10 (50 mV / LSB)
 constexpr uint8_t  PDO_VOLTAGE_SHIFT = 10;
+constexpr uint16_t VOLTAGE_STEP_MV = 50;
+constexpr uint16_t CURRENT_STEP_MA = 10;
 constexpr uint16_t MIN_VOLTAGE_MV = 5000;
 constexpr uint16_t MAX_VOLTAGE_MV = 20000;
 constexpr uint16_t MAX_CURRENT_MA = 5000;
@@ -65,12 +67,21 @@ bool MTR_STUSB4500::getPortStatus(uint8_t &status) {
     return readRegister(STUSB4500_PORT_STATUS_1_REG, status);
 }
 
+bool MTR_STUSB4500::readAndClearPortStatus0(uint8_t &status) {
+    return readRegister(STUSB4500_PORT_STATUS_0_REG, status);
+}
+
 bool MTR_STUSB4500::sendCommand(uint8_t command) {
     return writeRegister(STUSB4500_CMD_CTRL_REG, command);
 }
 
 bool MTR_STUSB4500::getDeviceID(uint8_t &device_id) {
     return readRegister(STUSB4500_DEVICE_ID_REG, device_id);
+}
+
+bool MTR_STUSB4500::renegotiate() {
+    return writeRegister(STUSB4500_TX_HEADER_LOW_REG, STUSB4500_SOFT_RESET)
+        && sendCommand(STUSB4500_SEND_COMMAND);
 }
 
 bool MTR_STUSB4500::setPdoNumber(uint8_t pdo_number) {
@@ -123,14 +134,14 @@ bool MTR_STUSB4500::updateSinkPdoVoltage(uint8_t pdo_index, uint16_t voltage_mv)
     if (pdo_index < 2 || pdo_index > 3) {
         return false;
     }
-    if (voltage_mv < MIN_VOLTAGE_MV || voltage_mv > MAX_VOLTAGE_MV) {
+    if (voltage_mv < MIN_VOLTAGE_MV || voltage_mv > MAX_VOLTAGE_MV || voltage_mv % VOLTAGE_STEP_MV != 0) {
         return false;
     }
     uint32_t pdo = 0;
     if (!readSinkPdo(pdo_index, pdo)) {
         return false;
     }
-    uint32_t steps = static_cast<uint32_t>(voltage_mv / 50U);
+    uint32_t steps = static_cast<uint32_t>(voltage_mv / VOLTAGE_STEP_MV);
     pdo = (pdo & ~PDO_VOLTAGE_MASK) | ((steps << PDO_VOLTAGE_SHIFT) & PDO_VOLTAGE_MASK);
     return writeSinkPdo(pdo_index, pdo);
 }
@@ -139,14 +150,14 @@ bool MTR_STUSB4500::updateSinkPdoCurrent(uint8_t pdo_index, uint16_t current_ma)
     if (pdo_index < 1 || pdo_index > 3) {
         return false;
     }
-    if (current_ma > MAX_CURRENT_MA) {
+    if (current_ma > MAX_CURRENT_MA || current_ma % CURRENT_STEP_MA != 0) {
         return false;
     }
     uint32_t pdo = 0;
     if (!readSinkPdo(pdo_index, pdo)) {
         return false;
     }
-    uint32_t steps = static_cast<uint32_t>(current_ma / 10U);
+    uint32_t steps = static_cast<uint32_t>(current_ma / CURRENT_STEP_MA);
     pdo = (pdo & ~PDO_CURRENT_MASK) | (steps & PDO_CURRENT_MASK);
     return writeSinkPdo(pdo_index, pdo);
 }

@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 #include "MTR_STUSB4500.h"
 
 static int g_pass = 0;
@@ -60,6 +61,15 @@ static void load_um2650_nvm_defaults() {
     Wire.regs[0x8E] = 0x40;
     Wire.regs[0x8F] = 0x06;
     Wire.regs[0x90] = 0x00;
+}
+
+// Écritures I2C tentées (registre + données), dans l'ordre
+static std::vector<std::vector<uint8_t>> attempted_writes() {
+    std::vector<std::vector<uint8_t>> out;
+    for (const auto& e : Wire.log) {
+        if (e.type == TwoWireTxLog::END_TX && e.sendStop) out.push_back(e.data);
+    }
+    return out;
 }
 
 int main() {
@@ -159,10 +169,16 @@ int main() {
     check(!dev.setVSinkPdo3(4950), "setVSinkPdo3(4950) refusé");
     check(!dev.setVSinkPdo3(20050), "setVSinkPdo3(20050) refusé");
 
-    // Non-multiple de 50 mV : vérifie le comportement (troncature silencieuse observée)
-    check(dev.setVSinkPdo2(9025), "setVSinkPdo2(9025) tronque à 9000 mV (comportement actuel)");
+    // Non-multiple de 50 mV (B19..10 en pas de 50 mV, UM2650 Table 2 p.3) : refusé, sans écriture
+    load_um2650_nvm_defaults();
+    check(!dev.setVSinkPdo2(9025), "setVSinkPdo2(9025) refusé");
+    check(!dev.setVSinkPdo2(5001), "setVSinkPdo2(5001) refusé");
+    check(!dev.setVSinkPdo3(12049), "setVSinkPdo3(12049) refusé");
+    check(!dev.setVSinkPdo3(19999), "setVSinkPdo3(19999) refusé");
+    check(attempted_writes().empty(), "tension hors pas : aucune écriture I2C");
+    check(dev.setVSinkPdo2(9050), "setVSinkPdo2(9050) accepté");
     dev.readSinkPdo(2, pdo);
-    check_eq_u32((pdo >> 10) & 0x3FFU, 180U, "PDO2 9025 mV encodé en 180 (9000 mV, troncature silencieuse)");
+    check_eq_u32((pdo >> 10) & 0x3FFU, 181U, "PDO2 9,05V = 181 * 50mV");
 
     // 8. Encodage courant PDO1/PDO2/PDO3 (10 mA/LSB, bits 9:0, UM2650 Table 2 p.3)
     load_um2650_nvm_defaults();
@@ -186,10 +202,15 @@ int main() {
     check(!dev.setISinkPdo2(5010), "setISinkPdo2(5010) refusé");
     check(!dev.setISinkPdo3(6000), "setISinkPdo3(6000) refusé");
 
-    // Non-multiple de 10 mA : troncature silencieuse observée
-    check(dev.setISinkPdo2(1509), "setISinkPdo2(1509) tronque à 1500 mA (comportement actuel)");
+    // Non-multiple de 10 mA (B9..0 en pas de 10 mA, UM2650 Table 2 p.3) : refusé, sans écriture
+    load_um2650_nvm_defaults();
+    check(!dev.setISinkPdo1(1), "setISinkPdo1(1) refusé");
+    check(!dev.setISinkPdo2(1509), "setISinkPdo2(1509) refusé");
+    check(!dev.setISinkPdo3(4999), "setISinkPdo3(4999) refusé");
+    check(attempted_writes().empty(), "courant hors pas : aucune écriture I2C");
+    check(dev.setISinkPdo2(1510), "setISinkPdo2(1510) accepté");
     dev.readSinkPdo(2, pdo);
-    check_eq_u32(pdo & 0x3FFU, 150U, "PDO2 1509 mA encodé en 150 (1500 mA, troncature silencieuse)");
+    check_eq_u32(pdo & 0x3FFU, 151U, "PDO2 1,51A = 151 * 10mA");
 
     // 9. Erreurs I2C et paramètres invalides
     load_um2650_nvm_defaults();
@@ -213,6 +234,51 @@ int main() {
     check(!dev.setPdoNumber(2), "setPdoNumber échoue sur NACK écriture");
     check(!dev.setISinkPdo1(1000), "setISinkPdo1 échoue sur NACK écriture");
     Wire.forceWriteEndTxStatus = 0;
+
+    // 10. Renégociation : SOFT_RESET (UM2650 §1.3 p.2-3, §1.5 p.3)
+    check_eq_u8(STUSB4500_TX_HEADER_LOW_REG, 0x51, "REG TX_HEADER_LOW 0x51 (UM2650 §3.58 p.36)");
+    load_um2650_nvm_defaults();
+    using Writes = std::vector<std::vector<uint8_t>>;
+    check(dev.renegotiate(), "renegotiate() OK");
+    check(attempted_writes() == Writes{{0x51, 0x0D}, {0x1A, 0x26}}, "renegotiate() écrit 0x0D @ 0x51 puis 0x26 @ 0x1A, rien d'autre");
+
+    load_um2650_nvm_defaults();
+    Wire.forceWriteFailReg = 0x51;
+    check(!dev.renegotiate(), "renegotiate() échoue si l'écriture de 0x51 échoue");
+    check(attempted_writes() == Writes{{0x51, 0x0D}}, "renegotiate() n'envoie pas la commande si 0x51 échoue");
+
+    load_um2650_nvm_defaults();
+    Wire.forceWriteFailReg = 0x1A;
+    check(!dev.renegotiate(), "renegotiate() échoue si l'écriture de 0x1A échoue");
+    check(attempted_writes() == Writes{{0x51, 0x0D}, {0x1A, 0x26}}, "renegotiate() ne réessaie pas après l'échec de 0x1A");
+
+    load_um2650_nvm_defaults();
+    check(dev.setPdoNumber(3) && dev.setVSinkPdo2(9000) && dev.setVSinkPdo3(12000)
+        && dev.setISinkPdo1(1000) && dev.setISinkPdo2(1500) && dev.setISinkPdo3(2000), "tous les réglages OK");
+    bool commandSent = false;
+    for (const auto& w : attempted_writes()) {
+        if (w[0] == 0x51 || w[0] == 0x1A) commandSent = true;
+    }
+    check(!commandSent, "les set... ne renégocient pas d'eux-mêmes");
+
+    // 11. PORT_STATUS_0 : lecture qui acquitte PORT_STATUS_AL (UM2650 Table 4 p.5, §3.8 p.12-13)
+    load_um2650_nvm_defaults();
+    Wire.regs[0x0D] = 0x01; // ATTACH_TRANS
+    Wire.regs[0x0E] = 0x21; // valeur différente : détecte une confusion de registre
+    check(dev.readAndClearPortStatus0(val) && val == 0x01, "readAndClearPortStatus0 lit 0x0D");
+    bool only0D = true;
+    for (const auto& e : Wire.log) {
+        if (e.type == TwoWireTxLog::REQUEST_FROM && (e.reg != 0x0D || e.reqLen != 1)) only0D = false;
+    }
+    check(only0D && attempted_writes().empty(), "readAndClearPortStatus0 ne lit que 0x0D et n'écrit rien");
+    Wire.forceReadEndTxStatus = 2;
+    check(!dev.readAndClearPortStatus0(val), "readAndClearPortStatus0 échoue sur NACK");
+    Wire.forceReadEndTxStatus = 0;
+
+    // 12. Fréquence I2C par défaut, sous le maximum de 400 kHz de la puce
+    Wire.reset();
+    dev.init();
+    check(Wire.clockHz == 100000, "init() utilise 100 kHz par défaut");
 
     std::printf("\nBILAN: %d OK, %d FAIL (total %d)\n", g_pass, g_fail, g_pass + g_fail);
     return g_fail == 0 ? 0 : 1;
