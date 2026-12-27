@@ -16,7 +16,7 @@
    - `bool getAlertStatus(uint8_t &status)`: Reads the alert status register and stores the value in the `status` variable. Returns `true` if the read operation is successful.
 
 6. **Get Port Status:**
-   - `bool getPortStatus(uint8_t &status)`: Reads the port status register and stores the value in the `status` variable. Returns `true` if the read operation is successful.
+   - `bool getPortStatus(uint8_t &status)`: Reads the `PORT_STATUS_1` (`0x0E`) register and stores the value in `status`. Returns `true` if the read operation is successful.
 
 7. **Send Command:**
    - `bool sendCommand(uint8_t command)`: Writes a command to the command control register. Returns `true` if the write operation is successful.
@@ -27,9 +27,10 @@
 9. **Set PDO Number:**
    - `bool setPdoNumber(uint8_t pdo_number)`: Writes the number of sink PDOs to the corresponding register. Returns `true` if the write operation is successful.
 
-10. **Set Voltage and Current for Sink PDOs:**
-    - `bool setVSinkPdo2(uint16_t voltage)`, `bool setVSinkPdo3(uint16_t voltage)`: Write the voltage (in mV) values for SNK_PDO2 and SNK_PDO3 registers (PDO1 is fixed at 5V). The voltage is split into two bytes and written to consecutive register addresses. Returns `true` if both write operations are successful.
-    - `bool setISinkPdo1(uint16_t current)`, `bool setISinkPdo2(uint16_t current)`, `bool setISinkPdo3(uint16_t current)`: Write the current (in mA) values for SNK_PDO1, SNK_PDO2, and SNK_PDO3 registers. The current is split into two bytes and written to consecutive register addresses. Returns `true` if both write operations are successful.
+10. **Set Voltage and Current for Sink PDOs (volatile RAM, UM2650 32-bit little-endian PDO format):**
+    - `bool setVSinkPdo2(uint16_t voltage_mv)`, `bool setVSinkPdo3(uint16_t voltage_mv)`: Read-modify-write the 32-bit Fixed Supply Sink PDO registers (`0x89..0x8C` for PDO2, `0x8D..0x90` for PDO3) with voltage in mV (`5000..20000 mV`, 50 mV steps in bits 19:10; PDO1 is fixed at 5V).
+    - `bool setISinkPdo1(uint16_t current_ma)`, `bool setISinkPdo2(uint16_t current_ma)`, `bool setISinkPdo3(uint16_t current_ma)`: Read-modify-write the current field (`0..5000 mA`, 10 mA steps in bits 9:0) for PDO1 (`0x85..0x88`), PDO2 (`0x89..0x8C`), and PDO3 (`0x8D..0x90`).
+    - Note: these registers are volatile (RAM). NVM flashing is not yet implemented in this library; always verify VBUS with a multimeter before connecting a load.
 
 This implementation makes the library compatible with the Arduino platform and encapsulates the functionality in a clean, object-oriented interface, including the necessary register addresses and detailed function explanations.
 
