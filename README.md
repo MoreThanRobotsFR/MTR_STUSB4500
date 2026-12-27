@@ -1,16 +1,16 @@
 > [!WARNING]
 > **Warning: the Arduino library has never been tried on a real chip.**
 >
-> - **Tests:** the published library compiles and its tests pass, but only in simulation, on a computer.
-> - **Voltage:** changing a PDO profile does not change the voltage of a supply that is already connected. The negotiation must then be restarted, which the published library and its examples do not do.
+> - **Tests:** the library compiles and its tests pass, but only in simulation, on a computer.
+> - **Voltage:** changing a PDO profile does not change the voltage of a supply that is already connected. Call `renegotiate()` once all settings are done. A `true` result means that the command was sent, not that the supply accepted it.
 >
 > Always measure VBUS with a multimeter before connecting a load.
 
 > [!WARNING]
 > **Avertissement : bibliothèque Arduino jamais essayée sur une vraie puce.**
 >
-> - **Tests :** la bibliothèque publiée compile et ses tests passent, mais uniquement en simulation, sur ordinateur.
-> - **Tension :** modifier un profil PDO ne change pas la tension d'une alimentation déjà connectée. Il faut ensuite relancer la négociation, ce que la bibliothèque publiée et ses exemples ne font pas.
+> - **Tests :** la bibliothèque compile et ses tests passent, mais uniquement en simulation, sur ordinateur.
+> - **Tension :** modifier un profil PDO ne change pas la tension d'une alimentation déjà connectée. Appelez `renegotiate()` une fois tous les réglages faits. Un résultat `true` signifie que la commande est partie, pas que l'alimentation l'a acceptée.
 >
 > Mesurez toujours VBUS au multimètre avant de brancher une charge.
 
